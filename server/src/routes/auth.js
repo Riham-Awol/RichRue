@@ -196,14 +196,19 @@ export async function ensureOwnerSetup() {
   return token;
 }
 
+/** Throws unless `token` is the current one-time owner setup code. */
+function checkSetupCode(p, token) {
+  const expected = p.ownerSetup?.hash;
+  const given = sha(token || '');
+  if (!expected && config.serverless) throw new HttpError(503, 'Owner setup is not configured. Set OWNER_SETUP_TOKEN in the hosting environment, redeploy, then open /setup-owner?token=<that value>.');
+  if (!expected || !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(given))) throw new HttpError(403, 'The setup code is not valid. Use the link printed in the server log, or the exact OWNER_SETUP_TOKEN value set on your host.');
+}
+
 r.post('/owner-setup', strictLimiter, async (req, res) => {
   const p = await getPlatform();
   if (await db.users.findOne({ role: 'owner' })) throw new HttpError(409, 'The owner account already exists.');
   const { token, fullName, email, password, preload, useEmailInProfile } = req.body || {};
-  const expected = p.ownerSetup?.hash;
-  const given = sha(token || '');
-  if (!expected && config.serverless) throw new HttpError(503, 'Owner setup is not configured. Set OWNER_SETUP_TOKEN in the hosting environment, redeploy, then open /setup-owner?token=<that value>.');
-  if (!expected || !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(given))) throw new HttpError(403, 'The setup code is not valid. Use the link printed in the server log.');
+  checkSetupCode(p, token);
   const lower = normEmail(email);
   if (!emailOk(lower)) throw new HttpError(400, 'Enter a valid email address.');
   checkPassword(password);
@@ -221,6 +226,32 @@ r.post('/owner-setup', strictLimiter, async (req, res) => {
   await updatePlatform({ ownerSetup: null });
   setSessionCookie(res, signSession(user));
   res.status(201).json({ user: publicUser(user) });
+});
+
+// Someone who signed up before creating the owner account can make that account the owner account instead.
+// It needs the same one-time setup code, a signed-in session and the account's current password.
+r.post('/owner-setup/claim', strictLimiter, requireAuth, async (req, res) => {
+  const p = await getPlatform();
+  if (await db.users.findOne({ role: 'owner' })) throw new HttpError(409, 'The owner account already exists.');
+  const { token, fullName, password, preload, useEmailInProfile } = req.body || {};
+  checkSetupCode(p, token);
+  const user = req.user;
+  if (!user.passwordHash) throw new HttpError(400, 'This account signs in with Google and has no password. Create a separate owner account instead.');
+  if (!(await bcrypt.compare(String(password || ''), user.passwordHash))) throw new HttpError(403, 'Your current password is not correct.');
+  const usePreload = preload !== false;
+  const name = String(fullName || '').trim().slice(0, 120) || user.name;
+  const changes = { name, role: 'owner', plan: 'owner', status: 'active', emailVerified: true };
+  if (usePreload) {
+    // The preloaded profile replaces the answers given so far (the person chose this on the setup page).
+    const seed = ownerProfile();
+    if (useEmailInProfile) seed.personal.email = user.email;
+    await db.profiles.remove({ userId: user._id }, true);
+    await db.profiles.insert({ userId: user._id, ...seed });
+    Object.assign(changes, { country: seed.personal.country || user.country || '', location: seed.personal.location || user.location || '' });
+  }
+  await db.users.update({ _id: user._id }, changes);
+  await updatePlatform({ ownerSetup: null });
+  res.json({ user: publicUser({ ...user, ...changes }) });
 });
 
 // ---------------------------------------------------------------- Google sign-in (OpenID Connect, enabled only when configured)

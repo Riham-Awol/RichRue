@@ -86,12 +86,14 @@ export default function App() {
   if (['/verify-email', '/reset-password'].includes(location.pathname)) {
     return <Routes><Route path="/verify-email" element={<VerifyEmail />} /><Route path="/reset-password" element={<ResetPassword />} /></Routes>;
   }
+  // The one-time owner setup link also works while signed in (e.g. after signing up before creating the owner account)
+  if (location.pathname === '/setup-owner') return <SetupOwner />;
   // New users build and confirm their career profile first
   if (me.profileStatus !== 'active') {
     const allowed = ['/onboarding', '/account', '/support'];
     if (!allowed.some((p) => location.pathname.startsWith(p))) return <Navigate to="/onboarding" replace />;
     if (location.pathname.startsWith('/onboarding')) return <Onboarding />;
-  } else if (location.pathname.startsWith('/onboarding') || ['/login', '/signup', '/setup-owner'].includes(location.pathname)) {
+  } else if (location.pathname.startsWith('/onboarding') || ['/login', '/signup'].includes(location.pathname)) {
     return <Navigate to="/" replace />;
   }
 

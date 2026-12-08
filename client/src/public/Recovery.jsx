@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Form, Input, Button, Alert, Result, Spin, Checkbox } from 'antd';
+import { Form, Input, Button, Alert, Result, Spin, Checkbox, Radio } from 'antd';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import AuthShell from './AuthShell.jsx';
@@ -80,29 +80,54 @@ export function VerifyEmail() {
 export function SetupOwner() {
   const [params] = useSearchParams();
   const nav = useNavigate();
-  const { reload, config } = useAuth();
+  const { reload, config, user, logout } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [mode, setMode] = useState(user ? 'current' : 'new');
   const token = params.get('token');
-  if (config && !config.ownerSetupRequired) return <AuthShell title="Already set up" subtitle="The owner account exists. Sign in instead." footer={<Link to="/login">Sign in</Link>} />;
-  const submit = async ({ confirm, ...v }) => {
+  if (config && config.ownerSetupRequired === false) {
+    return <AuthShell title="Already set up" subtitle={user ? `The owner account exists. You are signed in as ${user.email}${user.role === 'owner' ? ', the owner' : ''}.` : 'The owner account exists. Sign in instead.'} footer={user ? <Link to="/">Back to the app</Link> : <Link to="/login">Sign in</Link>} />;
+  }
+  const claim = user && mode === 'current';
+  const submit = async ({ confirm, email, ...v }) => {
     setLoading(true); setError('');
-    try { await api('/auth/owner-setup', { method: 'POST', body: { ...v, token } }); await reload(); nav('/', { replace: true }); } catch (e) { setError(e.message); } finally { setLoading(false); }
+    try {
+      if (claim) {
+        await api('/auth/owner-setup/claim', { method: 'POST', body: { ...v, token } });
+      } else {
+        if (user) await logout();
+        await api('/auth/owner-setup', { method: 'POST', body: { ...v, email, token } });
+      }
+      await reload();
+      nav('/', { replace: true });
+    } catch (e) { setError(e.message); } finally { setLoading(false); }
   };
   return (
-    <AuthShell title="Create the owner account" subtitle="This one-time link was printed in the server log. The owner manages the platform and gets a private, preloaded career profile." width={500}>
+    <AuthShell title="Create the owner account" subtitle="This one-time link uses the setup code from the server log or the OWNER_SETUP_TOKEN setting. The owner manages the platform and gets a private, preloaded career profile." width={500}>
       {!token && <Alert type="error" showIcon message="This link has no setup code. Use the full link from the server log." style={{ marginBottom: 16 }} />}
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
-      <Form layout="vertical" onFinish={submit} requiredMark={false} initialValues={{ preload: true, useEmailInProfile: false }}>
+      {user && (
+        <Radio.Group value={mode} onChange={(e) => setMode(e.target.value)} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
+          <Radio value="current">Make my current account ({user.email}) the owner account</Radio>
+          <Radio value="new">Create a separate owner account with another email</Radio>
+        </Radio.Group>
+      )}
+      <Form key={mode} layout="vertical" onFinish={submit} requiredMark={false} initialValues={{ preload: true, useEmailInProfile: false, fullName: claim ? user.name : undefined }}>
         <Form.Item name="fullName" label="Full name" rules={[{ required: true }]}><Input size="large" autoComplete="name" /></Form.Item>
-        <Form.Item name="email" label="Email" rules={[{ required: true, type: 'email' }]}><Input size="large" autoComplete="email" /></Form.Item>
-        <Form.Item name="password" label="Password" rules={[{ required: true, min: 12, message: 'Use at least 12 characters for the owner account' }]}><Input.Password size="large" autoComplete="new-password" /></Form.Item>
-        <Form.Item name="confirm" label="Confirm password" dependencies={['password']} rules={[{ required: true }, ({ getFieldValue }) => ({ validator: (_, v) => (!v || getFieldValue('password') === v ? Promise.resolve() : Promise.reject(new Error('The passwords do not match'))) })]}>
-          <Input.Password size="large" autoComplete="new-password" />
-        </Form.Item>
-        <Form.Item name="preload" valuePropName="checked" style={{ marginBottom: 4 }}><Checkbox>Preload the owner's verified career profile (private to this account)</Checkbox></Form.Item>
+        {claim ? (
+          <Form.Item name="password" label="Your current password" extra="To confirm it's you." rules={[{ required: true }]}><Input.Password size="large" autoComplete="current-password" /></Form.Item>
+        ) : (
+          <>
+            <Form.Item name="email" label="Email" rules={[{ required: true, type: 'email' }]}><Input size="large" autoComplete="email" /></Form.Item>
+            <Form.Item name="password" label="Password" rules={[{ required: true, min: 12, message: 'Use at least 12 characters for the owner account' }]}><Input.Password size="large" autoComplete="new-password" /></Form.Item>
+            <Form.Item name="confirm" label="Confirm password" dependencies={['password']} rules={[{ required: true }, ({ getFieldValue }) => ({ validator: (_, v) => (!v || getFieldValue('password') === v ? Promise.resolve() : Promise.reject(new Error('The passwords do not match'))) })]}>
+              <Input.Password size="large" autoComplete="new-password" />
+            </Form.Item>
+          </>
+        )}
+        <Form.Item name="preload" valuePropName="checked" style={{ marginBottom: 4 }} extra={claim ? 'This replaces the answers you have given so far in the profile questions.' : undefined}><Checkbox>Preload the owner's verified career profile (private to this account)</Checkbox></Form.Item>
         <Form.Item name="useEmailInProfile" valuePropName="checked"><Checkbox>Also use this email on my job applications</Checkbox></Form.Item>
-        <Button type="primary" htmlType="submit" block size="large" loading={loading} disabled={!token}>Create owner account</Button>
+        <Button type="primary" htmlType="submit" block size="large" loading={loading} disabled={!token}>{claim ? 'Make this the owner account' : 'Create owner account'}</Button>
       </Form>
     </AuthShell>
   );
