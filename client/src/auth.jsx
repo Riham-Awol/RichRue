@@ -10,7 +10,9 @@ export function AuthProvider({ children }) {
   const reload = useCallback(() => api('/auth/me').then((d) => { setMe(d); return d; }).catch(() => { setMe(null); return null; }), []);
   useEffect(() => {
     reload();
-    api('/auth/config').then(setConfig).catch(() => setConfig({}));
+    // When the server can't answer (not configured yet, database unreachable), keep its reason so pages can show it
+    // instead of guessing (e.g. reporting registration as closed).
+    api('/auth/config').then(setConfig).catch((e) => setConfig({ unavailable: { error: e.message, problems: e.data?.problems || [] } }));
     const h = () => setMe(null);
     window.addEventListener('applymate:unauthorized', h);
     return () => window.removeEventListener('applymate:unauthorized', h);

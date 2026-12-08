@@ -25,7 +25,7 @@ async function startupGate(req, res, next) {
   } catch (e) {
     console.error('[applymate] startup failed:', e);
     res.set('Cache-Control', 'no-store');
-    return res.status(503).json({ error: 'The server could not connect to its database. Try again shortly.' });
+    return res.status(503).json({ error: 'The server could not connect to its database. If you run this site, check MONGODB_URI (user name and password) and that MongoDB Atlas Network Access allows 0.0.0.0/0. Details are in the Vercel function logs.' });
   }
   next();
 }

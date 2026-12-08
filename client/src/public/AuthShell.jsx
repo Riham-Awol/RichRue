@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { Card, Typography } from 'antd';
+import { Alert, Card, Typography } from 'antd';
+import { useAuth } from '../auth.jsx';
 
 export function Logo({ to = '/' }) {
   return (
@@ -12,6 +13,7 @@ export function Logo({ to = '/' }) {
 
 /** Centered card layout for sign-in, sign-up and other account pages. */
 export default function AuthShell({ title, subtitle, children, footer, width = 440 }) {
+  const down = useAuth()?.config?.unavailable;
   return (
     <div className="am-auth-bg">
       <div style={{ width: '100%', maxWidth: width }}>
@@ -19,6 +21,10 @@ export default function AuthShell({ title, subtitle, children, footer, width = 4
         <Card>
           <Typography.Title level={3} style={{ margin: '0 0 4px' }}>{title}</Typography.Title>
           {subtitle && <Typography.Paragraph type="secondary" style={{ marginBottom: 20 }}>{subtitle}</Typography.Paragraph>}
+          {down && (
+            <Alert type="error" showIcon style={{ marginBottom: 16 }} message="The server isn't ready, so signing in and creating accounts won't work yet."
+              description={<>{down.error}{down.problems.length > 0 && <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{down.problems.map((p) => <li key={p}>{p}</li>)}</ul>}</>} />
+          )}
           {children}
         </Card>
         {footer && <div style={{ textAlign: 'center', marginTop: 16, color: '#6B6F72' }}>{footer}</div>}

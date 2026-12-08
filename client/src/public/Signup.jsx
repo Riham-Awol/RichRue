@@ -11,7 +11,7 @@ export default function Signup() {
   const nav = useNavigate();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  if (config && !config.registrationOpen) {
+  if (config?.registrationOpen === false) {
     return <AuthShell title="Registration is closed" subtitle="New accounts cannot be created at the moment." footer={<Link to="/login">Sign in instead</Link>} />;
   }
   const submit = async ({ accept, confirm, ...v }) => {
