@@ -15,7 +15,7 @@ The platform owner (Riham Hassen) has a private owner account with her own profi
 Requirements: Node.js 20+.
 
 ```bash
-npm install                      # installs server + client (npm workspaces)
+npm install                      # installs the root tools, then server/ and client/ (each has its own lockfile)
 npx playwright install chromium  # browser used for automatic applications and JavaScript-heavy job pages
 cp server/.env.example server/.env
 
@@ -110,9 +110,22 @@ The owner profile never becomes the default for new users. Every new account sta
 
 ## Deploying on Vercel
 
-The repository is ready for Vercel:
-- `vercel.json` builds the React app into static files.
-- Every `/api/*` request goes to one serverless function, `api/index.js`, which runs the same Express app as `npm start`.
+The repository deploys as one Vercel project with two **services**, declared in `vercel.json`:
+
+| Service | Folder | What it is |
+|---|---|---|
+| `web` | `client/` | The React app (Vite), served as static files. Unknown paths fall back to `index.html`. |
+| `api` | `server/` | The Express app as a Vercel Function. The entry point is `server/server.js`. It runs the same code as `npm start`. |
+
+Requests to `/api/*` go to `api`, and everything else goes to `web`. Each service installs its own dependencies with `npm ci` in its folder.
+
+### Running it for free
+
+You can run it at no cost:
+- **Vercel Hobby**: free, for personal and non-commercial use. Services are included.
+- **MongoDB Atlas M0**: free, with 512 MB of storage.
+
+The only paid part is optional: a Claude API key (`ANTHROPIC_API_KEY`), billed per use by Anthropic. Without it, ApplyMate runs in rule-based mode. Job screenshots are still read with built-in OCR, and analysis, CVs, cover letters and interview preparation use templates built from the user's own profile.
 
 ### 1. Create a MongoDB database
 
@@ -128,8 +141,9 @@ Uploaded files (CVs, screenshots, project images) are stored in the same databas
 ### 2. Import the repository
 
 In Vercel: **Add New → Project**, then import this GitHub repository.
-- Keep the root directory as the repository root.
-- The framework preset can stay **Other**; the build settings come from `vercel.json`.
+- Keep the **Root Directory** as the repository root. Don't pick `client` or `server`.
+- Vercel reads the `services` in `vercel.json`, and the framework preset shows **Services**. If it shows something else, choose **Services**.
+- Leave the build and install commands empty. Each service has its own commands in `vercel.json`.
 
 ### 3. Set environment variables (Project → Settings → Environment Variables)
 
@@ -156,7 +170,7 @@ If `MONGODB_URI` or `JWT_SECRET` is missing, every API call answers *503* with a
 - **Automatic form filling is turned off.** It needs a browser that stays open between steps. Users apply with the copy-and-paste kit, and the app hides the automatic option.
 - **Job pages that only render with JavaScript** can't be read through a headless browser. Users get the usual suggestion to upload screenshots or paste the text instead.
 - **Uploads are limited to 4 MB per request** (Vercel's limit is 4.5 MB). Screenshots and images are shrunk in the browser before upload, so this rarely matters. The data export embeds file contents up to about 3 MB and lists larger files with their download address.
-- **Long AI requests:** the function may run for up to 300 seconds (`maxDuration` in `vercel.json`). If your Vercel plan allows less, lower that value.
+- **Long AI requests:** the function may run for up to 300 seconds (`maxDuration` in `vercel.json`), which is the Hobby maximum.
 - **Rate limits are per instance:** login and sign-up limits are kept in memory, so they're weaker on serverless. For a large public launch, add Vercel's firewall rate limiting as well.
 - **Plan:** Vercel's Hobby plan is for non-commercial use. Selling Pro/Premium plans needs a Vercel Pro (or higher) plan.
 
@@ -257,12 +271,12 @@ Every option is described in `server/.env.example`.
 ## Architecture
 
 ```
-api/index.js  Vercel serverless entry point (wraps the Express app)
-vercel.json   Vercel build, rewrites, function limits and security headers for static pages
+vercel.json   Vercel services (web = client/, api = server/), routing, function limits, files the
+              function needs at runtime (OCR data, PDF fonts and the PDF reader), security headers
 client/   React 18 + Ant Design + Recharts (Vite). Talks only to /api.
   src/public/      landing, sign-up, sign-in, password reset, email verification, owner setup
   src/pages/       onboarding, dashboard, jobs, applications, CVs, letters, career profile, account, support, admin
-server/   Express 5 (ESM)
+server/   Express 5 (ESM). server.js is the Vercel entry point; src/index.js is used by npm start.
   src/routes/      auth, onboarding, profile, dashboard, jobs, packages, documents, applications, answers,
                    automation, discovery, settings, files, account, support, admin
   src/services/    onboarding (question flow), jobExtract, matcher, generator, interview, documents (pdfkit/docx),

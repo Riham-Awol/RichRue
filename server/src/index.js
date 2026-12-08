@@ -38,10 +38,12 @@ function logEvent(req, err) {
   }).catch(() => {});
 }
 
-export function createApp() {
+/** @param {{ before?: import('express').RequestHandler }} [opts] `before` runs ahead of everything (serverless start-up gate). */
+export function createApp({ before } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  if (before) app.use(before);
   app.use(helmet({
     contentSecurityPolicy: {
       directives: {

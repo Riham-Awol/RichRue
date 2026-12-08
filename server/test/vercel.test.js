@@ -1,4 +1,4 @@
-// Serverless (Vercel) entry point and host-specific behaviour.
+// Serverless (Vercel) entry point (server/server.js, the "api" service) and host-specific behaviour.
 // Each scenario runs in a child process because the host is detected when the config module loads.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,9 +9,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const HANDLER = path.join(ROOT, 'api', 'index.js');
+const HANDLER = path.join(ROOT, 'server', 'server.js');
 
-/** Runs `body` as an ES module with the handler imported as `handler`; returns its JSON output. */
+/** Runs `body` as an ES module with the default-exported Express app imported as `handler`; returns its JSON output. */
 function run(env, body) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'applymate-vercel-'));
   const script = `

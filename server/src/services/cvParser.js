@@ -1,6 +1,5 @@
 // Uploaded CV → structured data → proposed profile changes (conflicts are never auto-applied).
 import mammoth from 'mammoth';
-import { PDFParse } from 'pdf-parse';
 import { findSkillsInText, canonicalSkill, skillInfo, profileSkillSet } from './skills.js';
 import { aiEnabled, aiJson, obj, str, arr, AiError } from './ai.js';
 import { cleanText, similarity } from './textUtils.js';
@@ -9,6 +8,8 @@ import { newId } from '../db.js';
 export async function fileToText(buffer, filename, mime) {
   const name = (filename || '').toLowerCase();
   if (mime === 'application/pdf' || name.endsWith('.pdf')) {
+    // Loaded on first use: the PDF reader pulls in a native canvas module, which the rest of the API never needs.
+    const { PDFParse } = await import('pdf-parse');
     const parser = new PDFParse({ data: new Uint8Array(buffer) });
     try {
       const r = await parser.getText();

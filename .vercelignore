@@ -1,0 +1,8 @@
+# Never upload local data, secrets or build output to Vercel (it installs and builds from scratch).
+server/data
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+client/dist
+.vercel
