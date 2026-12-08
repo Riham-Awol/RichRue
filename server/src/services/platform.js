@@ -56,12 +56,16 @@ const DEFAULTS = {
   announcement: '',
 };
 
+// Short-lived cache: on serverless hosting several instances run at once, so admin changes must reach them soon.
 let cache = null;
+let cachedAt = 0;
+const CACHE_MS = 15 * 1000;
 export async function getPlatform() {
-  if (cache) return cache;
+  if (cache && Date.now() - cachedAt < CACHE_MS) return cache;
   let doc = await db.platform.findOne({ _id: 'platform' });
   if (!doc) doc = await db.platform.insert({ _id: 'platform', ...DEFAULTS });
   cache = { ...DEFAULTS, ...doc, plans: { ...DEFAULT_PLANS, ...(doc.plans || {}) }, aiPricing: { ...DEFAULT_PRICING, ...(doc.aiPricing || {}) } };
+  cachedAt = Date.now();
   return cache;
 }
 export async function updatePlatform(patch) {

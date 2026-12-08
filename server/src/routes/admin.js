@@ -71,7 +71,7 @@ r.get('/overview', async (req, res) => {
       byOp: Object.values(byOp).sort((a, b) => b.costUsd - a.costUsd),
     },
     errors7: events7.length,
-    system: { ai: aiStatus(), email: mailConfigured(), google: googleConfigured(), database: dbMode(), automationHeadless: config.automation.headless },
+    system: { ai: aiStatus(), email: mailConfigured(), google: googleConfigured(), database: dbMode(), automationHeadless: config.automation.headless, automationAvailable: config.automation.available, serverless: config.serverless },
   });
 });
 

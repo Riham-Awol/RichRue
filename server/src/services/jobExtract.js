@@ -6,6 +6,7 @@ import { eligibility, findCountry } from './geo.js';
 import { htmlToText, cleanText, uniq } from './textUtils.js';
 import { findSkillsInText, canonicalSkill } from './skills.js';
 import { aiEnabled, aiJson, obj, str, arr, en, bool, AiError } from './ai.js';
+import { config } from '../config.js';
 
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
@@ -274,7 +275,7 @@ export async function fetchJobPage(rawUrl) {
   let pageText = htmlToText($('main').html() || $('article').html() || $('body').html() || body);
 
   // JS-rendered page with almost no content: try a real browser render.
-  if (!jp && pageText.length < 400) {
+  if (!jp && pageText.length < 400 && !config.serverless) {
     try {
       const r = await renderWithBrowser(u.href);
       $ = cheerio.load(r.html);

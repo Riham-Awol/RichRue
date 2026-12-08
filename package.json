@@ -2,7 +2,7 @@
   "name": "applymate-ai",
   "version": "1.0.0",
   "private": true,
-  "description": "ApplyMate AI - personal AI job application agent for Riham Hassen",
+  "description": "ApplyMate AI - AI job application assistant (multi-user platform)",
   "workspaces": [
     "server",
     "client"
@@ -15,5 +15,8 @@
   },
   "devDependencies": {
     "concurrently": "^9.2.5"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

@@ -238,4 +238,12 @@ test('screenshot input: OCR extracts the job', { timeout: 180000 }, async () => 
   assert.match(data.job.extracted.title, /Junior Full Stack Engineer/);
   assert.ok(data.job.extracted.requiredSkills.includes('React'));
   assert.equal(data.job.extractionMethod, 'ocr');
+  // the stored screenshot is served back to its owner, byte for byte
+  const fileId = data.job.screenshots[0].fileId;
+  const res = await api('GET', `/api/files/${fileId}`, undefined, { raw: true });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/png');
+  assert.ok(Buffer.from(await res.arrayBuffer()).equals(png));
+  const missing = await api('GET', '/api/files/doesnotexist');
+  assert.equal(missing.status, 404);
 });

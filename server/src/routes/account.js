@@ -1,13 +1,12 @@
 // The signed-in user's own account: data export and permanent deletion.
 import { Router } from 'express';
-import fs from 'node:fs';
-import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { db, USER_COLLECTIONS } from '../db.js';
-import { UPLOAD_DIR } from '../config.js';
+import { config } from '../config.js';
 import { HttpError, clearSessionCookie, publicUser } from '../middleware/auth.js';
 import { planFor, usageFor, METRICS, getPlatform } from '../services/platform.js';
 import { closeUserSessions } from '../services/automation.js';
+import { readFile, deleteUserFiles } from '../services/storage.js';
 
 const r = Router();
 const strip = ({ passwordHash, sessionVersion, googleId, ...u }) => u;
@@ -35,15 +34,23 @@ r.put('/', async (req, res) => {
 r.get('/export', async (req, res) => {
   const out = { exportedAt: new Date().toISOString(), account: strip(req.user) };
   for (const c of USER_COLLECTIONS) {
-    if (c === 'tokens') continue;
+    if (c === 'tokens' || c === 'discoveryCache') continue;
     out[c] = await db[c].find({ userId: req.userId });
   }
-  out.files = out.files.map((f) => {
-    let data = null;
-    try { if (fs.existsSync(f.path) && fs.statSync(f.path).size < 15 * 1024 * 1024) data = fs.readFileSync(f.path).toString('base64'); } catch { /* skip */ }
+  // File contents are embedded up to a total size the host can return in one response (Vercel: 4.5 MB);
+  // larger files are listed with their download address instead.
+  const budget = config.serverless ? 3 * 1024 * 1024 : 200 * 1024 * 1024;
+  let used = 0;
+  const files = [];
+  for (const f of out.files) {
     const { path: p, ...rest } = f;
-    return { ...rest, base64: data };
-  });
+    let data = null;
+    if (!f.size || used + f.size <= budget) {
+      try { const buf = await readFile(f); if (buf && used + buf.length <= budget) { data = buf.toString('base64'); used += buf.length; } } catch { /* skip */ }
+    }
+    files.push({ ...rest, base64: data, ...(data ? {} : { download: `/api/files/${f._id}` }) });
+  }
+  out.files = files;
   out.supportAccessLog = await db.audit.find({ targetUserId: req.userId });
   res.setHeader('Content-Disposition', `attachment; filename="applymate-data-${new Date().toISOString().slice(0, 10)}.json"`);
   res.json(out);
@@ -53,7 +60,7 @@ export async function deleteUserData(userId) {
   await closeUserSessions(userId).catch(() => {});
   for (const c of USER_COLLECTIONS) await db[c].remove({ userId }, true);
   await db.aiUsage.remove({ userId }, true); // usage rows are personal data too
-  fs.rmSync(path.join(UPLOAD_DIR, userId), { recursive: true, force: true });
+  await deleteUserFiles(userId);
   await db.users.remove({ _id: userId });
 }
 

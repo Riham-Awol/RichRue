@@ -7,11 +7,12 @@ import { MongoClient } from 'mongodb';
 import { config, DATA_DIR } from './config.js';
 
 // Every user-owned collection stores `userId`; routes always filter by it.
-export const USER_COLLECTIONS = ['profiles', 'jobs', 'packages', 'documents', 'applications', 'answers', 'settings', 'files', 'interviewPreps', 'usage', 'support', 'tokens'];
+export const USER_COLLECTIONS = ['profiles', 'jobs', 'packages', 'documents', 'applications', 'answers', 'settings', 'files', 'interviewPreps', 'usage', 'support', 'tokens', 'discoveryCache'];
 const COLLECTIONS = ['users', ...USER_COLLECTIONS, 'platform', 'aiUsage', 'events', 'audit'];
 const stores = {};
 const closers = [];
 let mode = 'embedded';
+let mongo = null; // the MongoDB database handle (GridFS file storage), when MONGODB_URI is used
 
 export const newId = () => crypto.randomBytes(12).toString('hex');
 
@@ -78,6 +79,7 @@ export async function initDb() {
     await client.connect();
     closers.push(() => client.close());
     const db = client.db();
+    mongo = db;
     for (const c of COLLECTIONS) stores[c] = wrapMongo(db.collection(c));
     await db.collection('users').createIndex({ email: 1 }, { unique: true });
     for (const c of USER_COLLECTIONS) await db.collection(c).createIndex({ userId: 1 });
@@ -99,7 +101,9 @@ export async function initDb() {
 
 export const db = new Proxy({}, { get: (_, name) => stores[name] });
 export const dbMode = () => mode;
+export const mongoDb = () => mongo;
 
 export async function closeDb() {
+  mongo = null;
   for (const c of closers.splice(0)) await c();
 }

@@ -8,6 +8,7 @@ import { renderDocument } from './documents.js';
 import { startSession, getSession, fillSession, submitSession, nextPage, rescan, closeSession, tempDir } from '../services/automation.js';
 import { safeFileName } from '../services/documents.js';
 import { consume, requireFeature } from '../services/platform.js';
+import { config } from '../config.js';
 
 const r = Router();
 
@@ -18,6 +19,7 @@ function session(req) {
 }
 
 r.post('/start', async (req, res) => {
+  if (!config.automation.available) throw new HttpError(501, 'Automatic form filling is not available on this server (it needs a browser that stays open between steps). Use the copy-and-paste kit instead.', { suggestCopyPaste: true });
   await requireFeature(req.user, 'automation');
   await consume(req.user, 'automationRuns', 1, { dryRun: true });
   const app = await owned('applications', req.body?.applicationId, req.userId, 'Application');

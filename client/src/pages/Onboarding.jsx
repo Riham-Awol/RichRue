@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Input, Select, Checkbox, Radio, Upload, Steps, Progress, Alert, Card, Space, Tag, Typography, App, Spin, Grid, Image, Result } from 'antd';
 import { ArrowLeftOutlined, SendOutlined, PictureOutlined, CheckCircleOutlined, RobotOutlined, EditOutlined, LogoutOutlined } from '@ant-design/icons';
-import { api, fileUrl } from '../api/client.js';
+import { api, fileUrl, shrinkImage } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { Logo } from '../public/AuthShell.jsx';
 import { CvUploadSection, ProfileEditor } from './Profile.jsx';
@@ -73,8 +73,8 @@ function AnswerInput({ q, value, setValue, onSubmit, profile, setProfile }) {
         <Space wrap>
           {(proj?.screenshots || []).map((s) => <Image key={s.fileId} width={72} height={72} style={{ objectFit: 'cover', borderRadius: 8 }} src={fileUrl(s.fileId)} />)}
           <Upload accept="image/*" multiple showUploadList={false} beforeUpload={(file) => {
-            const f = new FormData(); f.append('files', file);
-            api(`/profile/projects/${q.projectId}/screenshots`, { method: 'POST', form: f }).then((d) => setProfile(d.profile)).catch((e) => message.error(e.message));
+            const f = new FormData();
+            shrinkImage(file).then((img) => { f.append('files', img); return api(`/profile/projects/${q.projectId}/screenshots`, { method: 'POST', form: f }); }).then((d) => setProfile(d.profile)).catch((e) => message.error(e.message));
             return false;
           }}>
             <Button icon={<PictureOutlined />}>Add images</Button>

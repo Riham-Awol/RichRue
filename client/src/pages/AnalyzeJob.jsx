@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, Tabs, Input, Button, Upload, Alert, Space, Typography, List, Tag } from 'antd';
 import { LinkOutlined, PictureOutlined, FileTextOutlined, InboxOutlined } from '@ant-design/icons';
-import { api } from '../api/client.js';
+import { api, shrinkImages } from '../api/client.js';
 import { PageHeader, timeAgo } from '../components/common.jsx';
 import { useEffect } from 'react';
 
@@ -31,9 +31,9 @@ export default function AnalyzeJob() {
 
   const submitUrl = () => run(() => api('/jobs/extract/url', { method: 'POST', body: { url } }));
   const submitText = () => run(() => api('/jobs/extract/text', { method: 'POST', body: { text, url: textUrl || undefined } }));
-  const submitShots = () => run(() => {
+  const submitShots = () => run(async () => {
     const form = new FormData();
-    files.forEach((f) => form.append('images', f));
+    (await shrinkImages(files)).forEach((f) => form.append('images', f));
     return api('/jobs/extract/screenshots', { method: 'POST', form });
   });
 

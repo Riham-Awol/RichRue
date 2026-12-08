@@ -2,6 +2,10 @@ import multer from 'multer';
 import { db } from '../db.js';
 import { HttpError } from '../middleware/auth.js';
 import { emptyProfile } from '../seed/profile.js';
+import { config } from '../config.js';
+
+// Serverless hosts cap a whole request at about 4.5 MB (Vercel); the browser also shrinks images before upload.
+export const UPLOAD_LIMIT_MB = config.serverless ? 4 : 10;
 
 /** The signed-in user's own profile. A missing profile is created EMPTY from the user's own account data. */
 export async function getProfile(userId) {
@@ -22,12 +26,12 @@ export async function owned(collection, id, userId, what = 'Item') {
 const IMAGE = /^image\/(png|jpe?g|webp|gif)$/;
 export const imageUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 8 },
+  limits: { fileSize: UPLOAD_LIMIT_MB * 1024 * 1024, files: 8 },
   fileFilter: (req, file, cb) => (IMAGE.test(file.mimetype) ? cb(null, true) : cb(new HttpError(400, 'Only PNG, JPG, WEBP or GIF images are supported.'))),
 });
 export const docUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  limits: { fileSize: UPLOAD_LIMIT_MB * 1024 * 1024, files: 1 },
   fileFilter: (req, file, cb) => (/\.(pdf|docx|txt|md)$/i.test(file.originalname) ? cb(null, true) : cb(new HttpError(400, 'Upload a PDF, DOCX or TXT file.'))),
 });
 

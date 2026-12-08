@@ -1,11 +1,9 @@
 import { Router } from 'express';
-import fs from 'node:fs';
-import path from 'node:path';
 import { db, newId } from '../db.js';
-import { UPLOAD_DIR } from '../config.js';
 import { HttpError } from '../middleware/auth.js';
 import { getProfile, docUpload, imageUpload, profileCompleteness } from './helpers.js';
 import { fileToText, extractCv, diffProfile, applyChange } from '../services/cvParser.js';
+import { saveFile, deleteFile } from '../services/storage.js';
 import { findCountry } from '../services/geo.js';
 
 const r = Router();
@@ -51,13 +49,7 @@ r.post('/cv', docUpload.single('file'), async (req, res) => {
     throw new HttpError(400, `Could not read this file: ${e.message}`);
   }
   if (text.length < 80) throw new HttpError(400, 'The file contained almost no readable text (it may be a scanned image). Upload a text-based PDF or DOCX.');
-  const dir = path.join(UPLOAD_DIR, req.userId, 'cv');
-  fs.mkdirSync(dir, { recursive: true });
-  const fileId = newId();
-  const ext = path.extname(req.file.originalname).toLowerCase();
-  const filePath = path.join(dir, `${fileId}${ext}`);
-  fs.writeFileSync(filePath, req.file.buffer);
-  await db.files.insert({ _id: fileId, userId: req.userId, path: filePath, name: req.file.originalname, mime: req.file.mimetype, kind: 'cv' });
+  const fileId = await saveFile(req.userId, 'cv', { name: req.file.originalname, mime: req.file.mimetype, buffer: req.file.buffer });
 
   const { data, method, aiError } = await extractCv(text);
   const changes = diffProfile(p, data, req.file.originalname);
@@ -89,13 +81,8 @@ r.post('/projects/:pid/screenshots', imageUpload.array('files', 8), async (req, 
   const p = await getProfile(req.userId);
   const proj = (p.projects || []).find((x) => x.id === req.params.pid);
   if (!proj) throw new HttpError(404, 'Project not found');
-  const dir = path.join(UPLOAD_DIR, req.userId, 'projects');
-  fs.mkdirSync(dir, { recursive: true });
   for (const f of req.files || []) {
-    const id = newId();
-    const fp = path.join(dir, `${id}${path.extname(f.originalname).toLowerCase() || '.png'}`);
-    fs.writeFileSync(fp, f.buffer);
-    await db.files.insert({ _id: id, userId: req.userId, path: fp, name: f.originalname, mime: f.mimetype, kind: 'project' });
+    const id = await saveFile(req.userId, 'project', { name: f.originalname, mime: f.mimetype, buffer: f.buffer });
     proj.screenshots = [...(proj.screenshots || []), { fileId: id, name: f.originalname }];
   }
   const updated = await db.profiles.update({ _id: p._id }, { projects: p.projects });
@@ -108,7 +95,7 @@ r.delete('/projects/:pid/screenshots/:fid', async (req, res) => {
   if (!proj) throw new HttpError(404, 'Project not found');
   proj.screenshots = (proj.screenshots || []).filter((s) => s.fileId !== req.params.fid);
   const f = await db.files.findOne({ _id: req.params.fid, userId: req.userId });
-  if (f) { fs.rmSync(f.path, { force: true }); await db.files.remove({ _id: f._id }); }
+  if (f) await deleteFile(f);
   const updated = await db.profiles.update({ _id: p._id }, { projects: p.projects });
   res.json({ profile: updated });
 });

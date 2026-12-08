@@ -36,6 +36,9 @@ export async function sendMail({ to, subject, text }) {
 /** Base URL for links in emails. Production never trusts the request's Host header (reset-link poisoning). */
 export function appUrl(req) {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
+  // Vercel provides the production domain; preview deployments use their own URL.
+  if (process.env.VERCEL_ENV === 'production' && process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   if (process.env.NODE_ENV === 'production') return `http://localhost:${process.env.PORT || 4000}`;
   return `${req.protocol}://${req.get('host')}`;
 }

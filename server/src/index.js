@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import multer from 'multer';
 import { config, SERVER_ROOT } from './config.js';
+import { UPLOAD_LIMIT_MB } from './routes/helpers.js';
 import { initDb, db } from './db.js';
 import { requireAuth, requireRole, requireReady, HttpError } from './middleware/auth.js';
 import { reqCtx } from './context.js';
@@ -98,7 +99,7 @@ export function createApp() {
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     logEvent(req, err);
-    if (err instanceof multer.MulterError) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'File is too large (max 10 MB).' : err.message });
+    if (err instanceof multer.MulterError) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? `File is too large (max ${UPLOAD_LIMIT_MB} MB).` : err.message });
     if (err instanceof HttpError) return res.status(err.status).json({ error: err.message, ...(err.details || {}) });
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Request too large' });
     if (err.status && err.status < 500) return res.status(err.status).json({ error: err.message });

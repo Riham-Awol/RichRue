@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { db } from '../db.js';
 import { config } from '../config.js';
+import { UPLOAD_LIMIT_MB } from './helpers.js';
 import { signSession, setSessionCookie, clearSessionCookie, requireAuth, publicUser, HttpError } from '../middleware/auth.js';
 import { emptyProfile, ownerProfile } from '../seed/profile.js';
 import { getPlatform, updatePlatform, verificationRequired, planFor } from '../services/platform.js';
@@ -58,6 +59,8 @@ r.get('/config', async (req, res) => {
     // public plan information for the landing page (paid plans are listed only once they can actually be bought)
     plans: Object.entries(p.plans).map(([id, x]) => ({ id, name: x.name, description: x.description, priceMonthly: x.priceMonthly, available: !!x.available, limits: x.limits, features: x.features })),
     paymentsConfigured: !!p.payments?.configured,
+    automation: config.automation.available,
+    uploadLimitMb: UPLOAD_LIMIT_MB,
   });
 });
 
@@ -185,7 +188,10 @@ export async function ensureOwnerSetup() {
     }
     return null;
   }
-  const token = process.env.OWNER_SETUP_TOKEN && process.env.OWNER_SETUP_TOKEN.length >= 24 ? process.env.OWNER_SETUP_TOKEN : crypto.randomBytes(24).toString('base64url');
+  const fixed = process.env.OWNER_SETUP_TOKEN && process.env.OWNER_SETUP_TOKEN.length >= 24 ? process.env.OWNER_SETUP_TOKEN : '';
+  // Serverless instances start often and cannot show a log link reliably: there the code must be configured.
+  if (!fixed && config.serverless) return null;
+  const token = fixed || crypto.randomBytes(24).toString('base64url');
   await updatePlatform({ ownerSetup: { hash: sha(token), createdAt: new Date() } });
   return token;
 }
@@ -196,6 +202,7 @@ r.post('/owner-setup', strictLimiter, async (req, res) => {
   const { token, fullName, email, password, preload, useEmailInProfile } = req.body || {};
   const expected = p.ownerSetup?.hash;
   const given = sha(token || '');
+  if (!expected && config.serverless) throw new HttpError(503, 'Owner setup is not configured. Set OWNER_SETUP_TOKEN in the hosting environment, redeploy, then open /setup-owner?token=<that value>.');
   if (!expected || !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(given))) throw new HttpError(403, 'The setup code is not valid. Use the link printed in the server log.');
   const lower = normEmail(email);
   if (!emailOk(lower)) throw new HttpError(400, 'Enter a valid email address.');

@@ -67,7 +67,7 @@ function Overview() {
               { key: 'm', label: 'Email delivery', children: s.email ? <Tag color="green">SMTP configured</Tag> : <Tag color="orange">Not configured – emails go to the server log</Tag> },
               { key: 'g', label: 'Google sign-in', children: s.google ? <Tag color="green">Enabled</Tag> : <Tag>Not configured</Tag> },
               { key: 'db', label: 'Database', children: s.database === 'mongodb' ? 'MongoDB' : 'Built-in file database' },
-              { key: 'a', label: 'Form-filling browser', children: s.automationHeadless ? 'Headless (users complete CAPTCHAs on the employer site)' : 'Visible window' },
+              { key: 'a', label: 'Form-filling browser', children: s.automationAvailable === false ? 'Not available on this host (serverless) – users apply with the copy-and-paste kit' : s.automationHeadless ? 'Headless (users complete CAPTCHAs on the employer site)' : 'Visible window' },
               { key: 'p', label: 'Users by plan', children: Object.entries(d.users.byPlan).map(([k, v]) => <Tag key={k}>{k}: {v}</Tag>) },
               { key: 'sp', label: 'Open support requests', children: d.totals.openSupport },
             ]} />

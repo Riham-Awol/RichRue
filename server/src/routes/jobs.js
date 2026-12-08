@@ -1,12 +1,10 @@
 import { Router } from 'express';
-import fs from 'node:fs';
-import path from 'node:path';
-import { db, newId } from '../db.js';
-import { UPLOAD_DIR } from '../config.js';
+import { db } from '../db.js';
 import { HttpError } from '../middleware/auth.js';
 import { getProfile, owned, imageUpload } from './helpers.js';
 import { fetchJobPage, extractJob, heuristicExtract, mergeJob, withEligibility, ExtractError } from '../services/jobExtract.js';
 import { readScreenshots } from '../services/ocr.js';
+import { saveFile } from '../services/storage.js';
 import { analyzeJob } from '../services/matcher.js';
 import { generatePackage } from '../services/generator.js';
 import { generateInterviewPrep } from '../services/interview.js';
@@ -67,14 +65,9 @@ r.post('/extract/screenshots', imageUpload.array('images', 8), async (req, res) 
     throw new HttpError(500, `Could not read the screenshot(s): ${e.message}`);
   }
   if (!read.text || read.text.trim().length < 40) throw new HttpError(422, 'Very little text could be read from the screenshot(s). Try a sharper, larger screenshot or paste the description instead.');
-  const dir = path.join(UPLOAD_DIR, req.userId, 'screenshots');
-  fs.mkdirSync(dir, { recursive: true });
   const shots = [];
   for (const f of files) {
-    const id = newId();
-    const fp = path.join(dir, `${id}${path.extname(f.originalname).toLowerCase() || '.png'}`);
-    fs.writeFileSync(fp, f.buffer);
-    await db.files.insert({ _id: id, userId: req.userId, path: fp, name: f.originalname, mime: f.mimetype, kind: 'screenshot' });
+    const id = await saveFile(req.userId, 'screenshot', { name: f.originalname, mime: f.mimetype, buffer: f.buffer });
     shots.push({ fileId: id, name: f.originalname });
   }
   const heur = heuristicExtract(read.text, {});

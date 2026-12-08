@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Card, Tabs, Grid, Form, Input, Button, Row, Col, List, Modal, Select, Switch, Tag, Space, App, Upload, Alert, Table, Radio, Popconfirm, Image, Progress, Typography, Empty } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, UploadOutlined, PictureOutlined, GithubOutlined, LinkOutlined } from '@ant-design/icons';
-import { api, fileUrl } from '../api/client.js';
+import { api, fileUrl, shrinkImage } from '../api/client.js';
+import { useAuth } from '../auth.jsx';
 import { PageHeader } from '../components/common.jsx';
 import { countryOptions } from '../public/countries.js';
 
@@ -181,10 +182,13 @@ function PreferencesForm({ profile, save }) {
 
 export function CvUploadSection({ profile, setProfile, onResolved }) {
   const { message } = App.useApp();
+  const { config } = useAuth();
   const [uploading, setUploading] = useState(false);
   const [decisions, setDecisions] = useState({});
   const pending = profile.pendingChanges || [];
   const upload = async (file) => {
+    const maxMb = config?.uploadLimitMb || 10;
+    if (file.size > maxMb * 1024 * 1024) { message.error(`This file is larger than ${maxMb} MB. Save a smaller PDF or DOCX (for example without images) and try again.`); return false; }
     setUploading(true);
     const form = new FormData();
     form.append('file', file);
@@ -271,7 +275,7 @@ export function ProfileEditor({ onSaved, hideAnswers = false, compact = false })
           <Button size="small" type="link" danger onClick={async () => { const d = await api(`/profile/projects/${x.id}/screenshots/${s.fileId}`, { method: 'DELETE' }); setProfile(d.profile); }}>remove</Button>
         </Space>
       ))}
-      <Upload accept="image/*" multiple showUploadList={false} beforeUpload={(file) => { const f = new FormData(); f.append('files', file); api(`/profile/projects/${x.id}/screenshots`, { method: 'POST', form: f }).then((d) => setProfile(d.profile)).catch((e) => message.error(e.message)); return false; }}>
+      <Upload accept="image/*" multiple showUploadList={false} beforeUpload={(file) => { const f = new FormData(); shrinkImage(file).then((img) => { f.append('files', img); return api(`/profile/projects/${x.id}/screenshots`, { method: 'POST', form: f }); }).then((d) => setProfile(d.profile)).catch((e) => message.error(e.message)); return false; }}>
         <Button size="small" icon={<PictureOutlined />}>Add screenshot</Button>
       </Upload>
     </Space>

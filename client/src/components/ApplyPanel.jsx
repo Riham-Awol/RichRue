@@ -3,6 +3,7 @@ import { Card, Button, Input, Select, Checkbox, Alert, Space, Tag, Row, Col, Mod
 import { RobotOutlined, CopyOutlined, LinkOutlined, CheckCircleOutlined, ReloadOutlined, StepForwardOutlined, SendOutlined, CloseOutlined } from '@ant-design/icons';
 import { api, docDownload } from '../api/client.js';
 import { CopyButton } from './common.jsx';
+import { useAuth } from '../auth.jsx';
 
 // ------------------------------------------------------------------ Mode 1: automatic application
 function FieldInput({ f, value, onChange }) {
@@ -210,12 +211,14 @@ function CopyPasteKit({ profile, pkg, cvDoc, clDoc, application, job, onApplied 
 
 export default function ApplyPanel(props) {
   const [mode, setMode] = useState('kit');
+  const { config } = useAuth();
+  const autoAvailable = config?.automation !== false;
   if (!props.application) return <Alert type="info" message="Generate the application package first." />;
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       {props.application.status === 'Applied' && <Alert type="success" showIcon icon={<CheckCircleOutlined />} message={`Applied${props.application.dateApplied ? ` on ${new Date(props.application.dateApplied).toLocaleDateString()}` : ''}${props.application.submission?.mode === 'automatic' ? ' via the browser agent' : ''}.`} />}
-      <Segmented block value={mode} onChange={setMode} options={[{ value: 'kit', label: <span><CopyOutlined /> Copy & paste kit</span> }, { value: 'auto', label: <span><RobotOutlined /> Automatic application</span> }]} />
-      {mode === 'auto' ? <AutomationPanel {...props} /> : <CopyPasteKit {...props} />}
+      {autoAvailable && <Segmented block value={mode} onChange={setMode} options={[{ value: 'kit', label: <span><CopyOutlined /> Copy & paste kit</span> }, { value: 'auto', label: <span><RobotOutlined /> Automatic application</span> }]} />}
+      {autoAvailable && mode === 'auto' ? <AutomationPanel {...props} /> : <CopyPasteKit {...props} />}
     </Space>
   );
 }

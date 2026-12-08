@@ -8,7 +8,20 @@ import { getProfile } from './helpers.js';
 import { saveJob, checkAnalyses } from './jobs.js';
 
 const r = Router();
-const lastResults = new Map(); // userId -> Map(jobId -> job)
+// The user's latest listings are kept in the database (not in memory) so that "Analyze" and "Save" work on any
+// server instance – serverless hosting may answer each request from a different one.
+const KEEP = 200;
+async function remember(userId, jobs, { merge = false } = {}) {
+  const slim = jobs.slice(0, KEEP).map((j) => ({ ...j, description: String(j.description || '').slice(0, 12000) }));
+  const prev = await db.discoveryCache.findOne({ userId });
+  let list = slim;
+  if (merge && prev) {
+    const ids = new Set(slim.map((j) => j.id));
+    list = [...slim, ...(prev.jobs || []).filter((j) => !ids.has(j.id))].slice(0, KEEP);
+  }
+  if (prev) await db.discoveryCache.update({ _id: prev._id }, { jobs: list });
+  else await db.discoveryCache.insert({ userId, jobs: list });
+}
 
 const list = (v) => (v ? String(v).split(',').map((x) => x.trim()).filter(Boolean) : []);
 
@@ -38,7 +51,7 @@ r.get('/', async (req, res) => {
     relevantOnly: req.query.all !== 'true',
   });
   await consume(req.user, 'discoverySearches');
-  lastResults.set(req.userId, new Map(result.jobs.map((j) => [j.id, j])));
+  await remember(req.userId, result.jobs);
   res.json({ ...result, jobs: result.jobs.map(({ description, ...j }) => j) });
 });
 
@@ -50,20 +63,19 @@ r.get('/recommended', async (req, res) => {
   const d = settings?.discovery || {};
   const result = await discoverJobs({ sources: d.sources, maxAgeDays: d.maxAgeDays || 45, watchlist: d.watchlist || {}, profile, levels: profile.preferences?.levels || [] });
   const jobs = result.jobs.filter((j) => j.eligibility !== 'no').slice(0, 8);
-  const prev = lastResults.get(req.userId) || new Map();
-  for (const j of jobs) prev.set(j.id, j);
-  lastResults.set(req.userId, prev);
+  await remember(req.userId, jobs, { merge: true });
   res.json({ jobs: jobs.map(({ description, ...j }) => j), errors: result.errors, country: result.country, fetchedAt: result.fetchedAt });
 });
 
-function cached(req) {
-  const j = lastResults.get(req.userId)?.get(req.body?.id);
+async function cached(req) {
+  const c = await db.discoveryCache.findOne({ userId: req.userId });
+  const j = (c?.jobs || []).find((x) => x.id === req.body?.id);
   if (!j) throw new HttpError(404, 'This listing is no longer in your recent search results. Search again.');
   return j;
 }
 
 r.post('/analyze', async (req, res) => {
-  const j = cached(req);
+  const j = await cached(req);
   await checkAnalyses(req);
   const text = `${j.title}\n${j.company}\nLocation: ${j.location}\n${j.salary ? `Salary: ${j.salary}\n` : ''}\n${j.description}`;
   const hints = { title: j.title, company: j.company, location: j.location, applicationUrl: j.url, postedDate: j.postedAt, deadline: j.deadline, ...(j.remote ? { workplaceType: 'remote' } : {}) };
@@ -73,7 +85,7 @@ r.post('/analyze', async (req, res) => {
 });
 
 r.post('/save', async (req, res) => {
-  const j = cached(req);
+  const j = await cached(req);
   const exists = await db.applications.findOne({ userId: req.userId, jobUrl: j.url });
   if (exists) return res.json({ application: exists, existed: true });
   const app = await db.applications.insert({

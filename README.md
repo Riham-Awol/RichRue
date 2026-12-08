@@ -29,7 +29,7 @@ Production-style single process:
 ```bash
 npm run build      # builds the React app into client/dist
 npm start          # serves app + API on http://localhost:4000 (or APP_URL)
-npm test           # 31 end-to-end and unit tests (no network or API key needed)
+npm test           # 35 end-to-end and unit tests (no network or API key needed)
 ```
 
 ### Creating the owner account (one time)
@@ -108,6 +108,58 @@ The owner profile never becomes the default for new users. Every new account sta
 - **Account & Plan**: name, password, sign out everywhere, plan usage, data export (JSON) and account deletion (all data and files).
 - **Help & Support**: requests to the platform team, with optional time-limited access to the user's data.
 
+## Deploying on Vercel
+
+The repository is ready for Vercel:
+- `vercel.json` builds the React app into static files.
+- Every `/api/*` request goes to one serverless function, `api/index.js`, which runs the same Express app as `npm start`.
+
+### 1. Create a MongoDB database
+
+Vercel has no permanent disk, so the built-in file database can't be used there. The free tier of MongoDB Atlas is enough to start:
+
+1. Create a cluster and a database user.
+2. Under **Network Access**, allow `0.0.0.0/0`. Vercel functions don't have fixed IP addresses.
+3. Copy the connection string and add a database name before the `?`, for example:
+   `mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/applymate?retryWrites=true&w=majority`
+
+Uploaded files (CVs, screenshots, project images) are stored in the same database (GridFS).
+
+### 2. Import the repository
+
+In Vercel: **Add New → Project**, then import this GitHub repository.
+- Keep the root directory as the repository root.
+- The framework preset can stay **Other**; the build settings come from `vercel.json`.
+
+### 3. Set environment variables (Project → Settings → Environment Variables)
+
+| Variable | Value |
+|---|---|
+| `MONGODB_URI` | The Atlas connection string from step 1 (required). |
+| `JWT_SECRET` | A random string of 32+ characters (required), e.g. the output of `openssl rand -hex 32`. |
+| `OWNER_SETUP_TOKEN` | A random code of 24+ characters for creating the owner account, e.g. `openssl rand -hex 24`. |
+| `ANTHROPIC_API_KEY` | Claude API key. Without it the app runs in rule-based mode. |
+| `APP_URL` | Optional. Your custom domain, e.g. `https://applymate.example.com`. Defaults to the Vercel production domain. |
+| `SMTP_*`, `MAIL_FROM` | Optional. Email delivery for verification and password reset. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. Google sign-in. Add `https://<your-domain>/api/auth/google/callback` as an authorised redirect URI. |
+
+If `MONGODB_URI` or `JWT_SECRET` is missing, every API call answers *503* with a message naming the missing setting, and the function log shows the same message.
+
+### 4. Deploy and create the owner account
+
+1. Deploy.
+2. Open `https://<your-domain>/setup-owner?token=<OWNER_SETUP_TOKEN>` and create the owner account.
+3. The code stops working once the owner exists, so you can then delete the variable.
+
+### What is different on Vercel
+
+- **Automatic form filling is turned off.** It needs a browser that stays open between steps. Users apply with the copy-and-paste kit, and the app hides the automatic option.
+- **Job pages that only render with JavaScript** can't be read through a headless browser. Users get the usual suggestion to upload screenshots or paste the text instead.
+- **Uploads are limited to 4 MB per request** (Vercel's limit is 4.5 MB). Screenshots and images are shrunk in the browser before upload, so this rarely matters. The data export embeds file contents up to about 3 MB and lists larger files with their download address.
+- **Long AI requests:** the function may run for up to 300 seconds (`maxDuration` in `vercel.json`). If your Vercel plan allows less, lower that value.
+- **Rate limits are per instance:** login and sign-up limits are kept in memory, so they're weaker on serverless. For a large public launch, add Vercel's firewall rate limiting as well.
+- **Plan:** Vercel's Hobby plan is for non-commercial use. Selling Pro/Premium plans needs a Vercel Pro (or higher) plan.
+
 ## Plans and payments
 
 - Three plans: **Free**, **Pro** and **Premium**, each with monthly limits on:
@@ -159,7 +211,7 @@ The owner profile never becomes the default for new users. Every new account sta
 - Verification and reset links are single-use, expire, and are built from `APP_URL` (never from the request's Host header in production).
 - Google sign-in uses OAuth with PKCE and state. It requires a verified Google email, and errors are passed back as codes only.
 - API keys live only in server environment variables.
-- **Deploying publicly:**
+- **Deploying publicly** (see *Deploying on Vercel* above for the serverless option):
   - run behind HTTPS (a reverse proxy such as Caddy or nginx);
   - set `APP_URL`, `JWT_SECRET` and SMTP;
   - use MongoDB for multi-instance deployments;
@@ -199,12 +251,14 @@ Every option is described in `server/.env.example`.
 | `OWNER_SETUP_TOKEN` | Optional fixed one-time owner setup code (24+ characters). Otherwise a random one is printed. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Email delivery for verification and password reset. Without SMTP, emails go to the server log and verification is off by default. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Enable "Continue with Google". Redirect URI: `{APP_URL}/api/auth/google/callback`. |
-| `AUTOMATION_HEADLESS`, `CHROMIUM_PATH` | Browser automation settings. |
+| `AUTOMATION_HEADLESS`, `CHROMIUM_PATH`, `AUTOMATION_DISABLED` | Browser automation settings. `AUTOMATION_DISABLED=true` turns automatic form filling off (always off on Vercel). |
 | `ALLOW_PRIVATE_URLS`, `INSECURE_COOKIES`, `PORT` | Development options. |
 
 ## Architecture
 
 ```
+api/index.js  Vercel serverless entry point (wraps the Express app)
+vercel.json   Vercel build, rewrites, function limits and security headers for static pages
 client/   React 18 + Ant Design + Recharts (Vite). Talks only to /api.
   src/public/      landing, sign-up, sign-in, password reset, email verification, owner setup
   src/pages/       onboarding, dashboard, jobs, applications, CVs, letters, career profile, account, support, admin
@@ -212,7 +266,8 @@ server/   Express 5 (ESM)
   src/routes/      auth, onboarding, profile, dashboard, jobs, packages, documents, applications, answers,
                    automation, discovery, settings, files, account, support, admin
   src/services/    onboarding (question flow), jobExtract, matcher, generator, interview, documents (pdfkit/docx),
-                   cvParser, ocr, discovery, geo (country eligibility), automation (Playwright), ai, platform (plans/usage), mailer
+                   cvParser, ocr, discovery, geo (country eligibility), automation (Playwright), ai, platform (plans/usage), mailer,
+                   storage (uploads on disk, or in MongoDB GridFS)
   src/db.js        NeDB file store or MongoDB behind one adapter
   test/            node:test suites: multi-user isolation, onboarding, plans, admin boundaries, support grants,
                    extraction, matching, AI paths (mock Claude server) and automation (local fixture site)

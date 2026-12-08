@@ -63,7 +63,7 @@ export default function Landing() {
       <section className="am-land-section">
         <Typography.Title level={2} style={{ textAlign: 'center' }}>How it works</Typography.Title>
         <Row gutter={[16, 16]}>
-          {STEPS.map((s, i) => (
+          {STEPS.map((s0, i) => ({ ...s0, text: s0.title === 'Apply your way' && config?.automation === false ? 'A copy-and-paste kit with every answer and document ready, plus a checklist. Nothing is submitted for you.' : s0.text })).map((s, i) => (
             <Col xs={24} sm={12} lg={6} key={s.title}>
               <Card style={{ height: '100%' }}>
                 <div className="am-step-num">{i + 1}</div>
