@@ -1,0 +1,29 @@
+Junior Full Stack Engineer (Remote)
+Acme Payments
+
+Acme Payments is hiring a Junior Full Stack Engineer to join our distributed team. We are a remote-first fintech company and hire worldwide.
+
+Location: Remote – Worldwide (must overlap 4 hours with UTC+1)
+Salary: $30,000 - $45,000 USD per year
+Employment type: Full-time
+
+What you'll do:
+- Build features in React and TypeScript for our merchant dashboard
+- Design and maintain REST APIs with Node.js and Express
+- Write automated tests with Playwright and Jest
+- Collaborate in an Agile team using Git and GitHub
+
+Requirements:
+- 1-2 years of professional software development experience
+- Solid knowledge of JavaScript, React and Node.js
+- Experience with SQL databases such as PostgreSQL or MySQL
+- Bachelor's degree in Computer Science or related field
+- Good written English communication
+
+Nice to have:
+- Experience with Docker and AWS
+- Exposure to payments or fintech
+- Knowledge of GraphQL
+
+How to apply:
+Apply at https://jobs.acmepayments.example/apply/123 by 31 January 2027. Tell us why you want to work at Acme?

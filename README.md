@@ -1,0 +1,226 @@
+# ApplyMate AI
+
+An AI job-application assistant that anyone can sign up for. Each user builds a career profile through a short guided conversation. ApplyMate then:
+
+- analyses job postings from any profession and scores the fit;
+- writes a tailored CV, cover letter, answers and messages, using only that user's verified facts;
+- prepares them for interviews;
+- helps them apply (copy-and-paste, or a browser that fills the form and submits only after they confirm);
+- tracks every application.
+
+The platform owner (Riham Hassen) has a private owner account with her own profile and an admin dashboard. Her information is never used for, or shown to, anyone else.
+
+## Quick start
+
+Requirements: Node.js 20+.
+
+```bash
+npm install                      # installs server + client (npm workspaces)
+npx playwright install chromium  # browser used for automatic applications and JavaScript-heavy job pages
+cp server/.env.example server/.env
+
+ant auth login                   # Claude sign-in (or put ANTHROPIC_API_KEY=... in server/.env)
+
+npm run dev                      # API on :4000, app on http://localhost:5173
+```
+
+Production-style single process:
+
+```bash
+npm run build      # builds the React app into client/dist
+npm start          # serves app + API on http://localhost:4000 (or APP_URL)
+npm test           # 31 end-to-end and unit tests (no network or API key needed)
+```
+
+### Creating the owner account (one time)
+
+On first start with no owner, the server prints a **one-time setup link** to its log:
+
+```
+No owner account exists yet. Create it (one-time link, keep it private):
+  http://localhost:5173/setup-owner?token=…
+```
+
+- Open the link, then choose your name, sign-in email and password (12+ characters).
+- **Preload my existing career profile** is ticked by default. It fills the owner profile with Riham's background:
+  - EthSwitch and Tofi Technologies;
+  - Hilcoe;
+  - skills, projects and preferences.
+- The code is random for each server and works only once. There are no default credentials.
+- Anyone without the code gets *403*. After the owner exists, the link returns *409*.
+- To fix the code yourself, set `OWNER_SETUP_TOKEN` (24+ characters).
+- Upgrading from the earlier single-user version: an existing account created before roles existed becomes the owner automatically. Accounts created through public sign-up are never promoted.
+
+The owner profile never becomes the default for new users. Every new account starts from an empty profile built from that person's own answers.
+
+## How a new user gets started
+
+1. **Sign up** with name, email, password, country and location. A CV isn't needed. "Continue with Google" appears when Google sign-in is configured.
+2. **Verify the email** when email delivery is configured. Until then, AI features wait and a banner offers to resend the link.
+3. **Guided onboarding.** One question at a time, saved after every answer, with Back, Skip and resume later:
+   1. Personal details.
+   2. Education: several records.
+   3. Experience: several records, with a separate path for students, fresh graduates and career changers.
+   4. Skills: suggestions follow the user's field, with self-ratings and a "currently learning" list.
+   5. Projects: links and images.
+   6. Job preferences: roles, work modes, countries, levels, salary, currencies, start date, relocation and visa sponsorship.
+   7. Optional CV upload. New details become proposals; conflicts show both values for the user to choose.
+   8. Review and confirm: summary, missing items, and editing of every section.
+4. The profile becomes **active only after the user confirms it**. Until then, job analysis and document generation are locked.
+
+## Features (every user)
+
+- **Dashboard**:
+  - welcome and profile completeness;
+  - recommended live listings;
+  - saved jobs, applications and interviews;
+  - recent CVs and cover letters;
+  - statistics and charts;
+  - plan usage.
+- **Analyze Job**: a job URL, up to 8 screenshots (Claude vision, or offline OCR) or pasted text. All three give the same structured, editable result.
+- **Match analysis**:
+  - 0–100 score with a breakdown;
+  - essential vs preferred skills;
+  - skills seen in the user's own experience but missing from their skills list. These get partial credit and are never claimed automatically.
+  - transferable skills;
+  - experience, education and location fit, plus whether the job accepts applicants from **the user's own country** (with a manual override);
+  - reasons, risks and tips.
+- **Application package**:
+  - ATS-friendly CV and cover letter: editable, versioned, PDF/DOCX download;
+  - application answers marked *ready*, *needs review* or *needs your input*;
+  - outreach messages.
+- **Interview preparation**:
+  - likely questions per job: introduction, skills, role scenarios, behavioural, gaps and motivation;
+  - answer outlines and evidence taken only from the user's profile; "needs your story" where a real example is required;
+  - notes, practised tracking, questions to ask, a checklist and the interview date.
+- **Apply**:
+  - copy-and-paste kit;
+  - or automatic form filling with a preview. It submits only after explicit confirmation.
+- **My Applications**: statuses, notes, reminders, interview dates and manual entries.
+- **Find Jobs**:
+  - live public listings ranked by the user's roles, skills, country eligibility, work modes and levels;
+  - stale and expired posts are hidden.
+- **My Career Profile**:
+  - every section with multiple records;
+  - CV re-upload with conflict resolution;
+  - the answer library: approved answers are reused but never change profile facts.
+  - Updates affect future analyses only.
+- **Account & Plan**: name, password, sign out everywhere, plan usage, data export (JSON) and account deletion (all data and files).
+- **Help & Support**: requests to the platform team, with optional time-limited access to the user's data.
+
+## Plans and payments
+
+- Three plans: **Free**, **Pro** and **Premium**, each with monthly limits on:
+  - analyses, packages, regenerations, interview preparations;
+  - discovery searches, form-filling sessions and AI requests.
+- Usage is counted only after an operation succeeds.
+- The owner can edit limits and features in **Admin → Plans & limits**.
+- **Payments are not active.** No payment provider is connected, so paid plans can't be put on sale and the pricing page says "not available yet".
+- The owner can still give individual users Pro or Premium manually.
+- Connecting a provider (e.g. Stripe Checkout and webhooks) is the step needed before selling plans.
+
+## Admin dashboard (owner and admins)
+
+- **Overview**:
+  - users, new and active users;
+  - analyses, CVs and cover letters;
+  - AI requests, tokens and estimated cost by feature;
+  - errors, daily charts and system status.
+- **Users**: search, change plan, suspend or reactivate, sign out, mark verified. Only the owner can grant the admin role.
+- **Support**: reply to and close requests.
+- **Plans & limits**, and **Platform settings**:
+  - open or close registration;
+  - email verification: automatic, always or never;
+  - announcement banner;
+  - AI on or off for users, and a monthly AI budget (above it, users get rule-based results);
+  - model pricing for cost estimates.
+- **Errors** and an **Audit log** of every admin action.
+
+**Privacy boundary:** admins see account metadata and counts, never CVs, answers, profiles or documents.
+
+- A user can grant access to their data for 48 hours from a support request.
+- An admin may then open it only for that request, and only after entering a reason.
+- Every access is logged and shown to the user, who can revoke it at any time.
+
+## Security and isolation
+
+- Every record and file is stored with its owner's user id. Every query is scoped to the signed-in user, and files are served only to their owner, never through public URLs.
+- The AI uses only the signed-in user's own profile. Tests confirm another user's documents never contain the owner's details.
+- Accounts and sessions:
+  - bcrypt password hashes;
+  - httpOnly SameSite session cookies (Secure in production);
+  - "sign out everywhere" (session versioning);
+  - suspension takes effect immediately.
+- Request protection:
+  - a CSRF header guard on every mutating request;
+  - rate-limited login, registration and reset;
+  - helmet CSP;
+  - SSRF protection on fetched URLs.
+- Verification and reset links are single-use, expire, and are built from `APP_URL` (never from the request's Host header in production).
+- Google sign-in uses OAuth with PKCE and state. It requires a verified Google email, and errors are passed back as codes only.
+- API keys live only in server environment variables.
+- **Deploying publicly:**
+  - run behind HTTPS (a reverse proxy such as Caddy or nginx);
+  - set `APP_URL`, `JWT_SECRET` and SMTP;
+  - use MongoDB for multi-instance deployments;
+  - keep `server/data` and any uploads off public web roots.
+
+## Truthfulness safeguards
+
+- Documents are built only from the user's profile. AI-written bullets are checked, and any bullet that adds a skill or number not in the profile is dropped.
+- Self-rated *Beginner/Intermediate* skills are never described as advanced or as core strengths.
+- Missing skills appear as gaps or transferable skills, never on the CV.
+- Salary, availability, notice period, sponsorship and relocation are never guessed. They stay **needs your input** until answered.
+- During form filling:
+  - demographic questions default to "decline";
+  - consent boxes are left to the user;
+  - CAPTCHAs, one-time codes and login walls pause automation for the user to complete;
+  - LinkedIn is never automated.
+
+## How AI is used (and what happens without it)
+
+- **With Claude**:
+  - job extraction from text, pages and screenshots;
+  - narrative match analysis;
+  - tailored documents, interview preparation and the profile summary.
+  - The score itself is always computed deterministically.
+- **Without Claude** (no credentials, `AI_DISABLED=true`, the admin switched AI off, the budget was reached, or an API error), everything still works on rules and templates. The UI says when a template was used.
+
+## Configuration (`server/.env`)
+
+Every option is described in `server/.env.example`.
+
+| Variable | Purpose |
+|---|---|
+| `APP_URL` | Public address (e.g. `https://applymate.example.com`). Used in email links, the Google callback and the owner setup link. |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `AI_DISABLED` | Claude credentials (optional with `ant auth login`), model (default `claude-opus-5-5`), rule-based mode. |
+| `MONGODB_URI` | Use MongoDB. If empty, a built-in file database in `server/data/` is used. |
+| `JWT_SECRET` | Session signing secret. Generated into `server/data/.jwt-secret` if empty. |
+| `OWNER_SETUP_TOKEN` | Optional fixed one-time owner setup code (24+ characters). Otherwise a random one is printed. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Email delivery for verification and password reset. Without SMTP, emails go to the server log and verification is off by default. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Enable "Continue with Google". Redirect URI: `{APP_URL}/api/auth/google/callback`. |
+| `AUTOMATION_HEADLESS`, `CHROMIUM_PATH` | Browser automation settings. |
+| `ALLOW_PRIVATE_URLS`, `INSECURE_COOKIES`, `PORT` | Development options. |
+
+## Architecture
+
+```
+client/   React 18 + Ant Design + Recharts (Vite). Talks only to /api.
+  src/public/      landing, sign-up, sign-in, password reset, email verification, owner setup
+  src/pages/       onboarding, dashboard, jobs, applications, CVs, letters, career profile, account, support, admin
+server/   Express 5 (ESM)
+  src/routes/      auth, onboarding, profile, dashboard, jobs, packages, documents, applications, answers,
+                   automation, discovery, settings, files, account, support, admin
+  src/services/    onboarding (question flow), jobExtract, matcher, generator, interview, documents (pdfkit/docx),
+                   cvParser, ocr, discovery, geo (country eligibility), automation (Playwright), ai, platform (plans/usage), mailer
+  src/db.js        NeDB file store or MongoDB behind one adapter
+  test/            node:test suites: multi-user isolation, onboarding, plans, admin boundaries, support grants,
+                   extraction, matching, AI paths (mock Claude server) and automation (local fixture site)
+```
+
+## Known limitations
+
+- Job sites that need a login or block bots can't be fetched. Use screenshots or pasted text instead.
+- Automatic application works best on standard ATS forms such as Greenhouse and Lever. On a headless server, users can't solve CAPTCHAs inside the automated browser, so the copy-and-paste kit is the reliable path for hosted deployments.
+- Payments aren't implemented; paid plans can only be assigned by an admin.
+- Live job discovery depends on public job-board APIs being reachable from the server.

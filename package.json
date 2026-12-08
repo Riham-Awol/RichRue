@@ -1,0 +1,19 @@
+{
+  "name": "applymate-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ApplyMate AI - personal AI job application agent for Riham Hassen",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c green,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "test": "npm test -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
+  }
+}
