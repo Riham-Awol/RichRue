@@ -1,5 +1,18 @@
+<div align="center">
+
 # ApplyMate AI
 
+**AI job-application assistant: scores job fit, tailors CVs and cover letters, and tracks every application.**
+
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Visit_Site-2ea44f?style=for-the-badge&logo=googlechrome&logoColor=white)](https://richrue.vercel.app)
+
+![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=white) ![Ant Design](https://img.shields.io/badge/Ant_Design-0170FE?style=flat-square&logo=antdesign&logoColor=white) ![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white) ![Express](https://img.shields.io/badge/Express-000000?style=flat-square&logo=express&logoColor=white) ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white) ![Claude AI](https://img.shields.io/badge/Claude_AI-D97757?style=flat-square&logo=anthropic&logoColor=white) ![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
+
+🔗 **Live:** [richrue.vercel.app](https://richrue.vercel.app)
+
+</div>
+
+---
 An AI job-application assistant that anyone can sign up for. Each user builds a career profile through a short guided conversation. ApplyMate then:
 
 - analyses job postings from any profession and scores the fit;
