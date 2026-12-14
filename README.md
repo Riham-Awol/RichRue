@@ -306,3 +306,11 @@ server/   Express 5 (ESM). server.js is the Vercel entry point; src/index.js is 
 - Automatic application works best on standard ATS forms such as Greenhouse and Lever. On a headless server, users can't solve CAPTCHAs inside the automated browser, so the copy-and-paste kit is the reliable path for hosted deployments.
 - Payments aren't implemented; paid plans can only be assigned by an admin.
 - Live job discovery depends on public job-board APIs being reachable from the server.
+
+---
+
+## 👩‍💻 Author
+
+**Riham Awol**: Full-Stack Developer
+
+[![GitHub](https://img.shields.io/badge/GitHub-Riham--Awol-181717?style=flat-square&logo=github)](https://github.com/Riham-Awol) [![Portfolio](https://img.shields.io/badge/Portfolio-Visit-E11D48?style=flat-square&logo=googlechrome&logoColor=white)](https://portfolio-psi-five-pybfliaesh.vercel.app)
